@@ -144,30 +144,31 @@ pub fn load_audio_file(path: &Path, tmp_dir: &Path) -> Result<Vec<f32>> {
     let script = r#"
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+$asTaskOp = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetGenericArguments().Count -eq 1 -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 })[0]
 function Await($WinRtTask, $ResultType) {
-    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+    $asTask = $asTaskOp.MakeGenericMethod([Type[]]@($ResultType))
     $netTask = $asTask.Invoke($null, @($WinRtTask))
     $netTask.Wait(-1) | Out-Null
     $netTask.Result
 }
 $asTaskProgress = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncActionWithProgress`1'
+    $_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetGenericArguments().Count -eq 1 -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncActionWithProgress`1'
 })[0]
-function AwaitAction($WinRtTask) {
-    $netTask = $asTaskProgress.Invoke($null, @($WinRtTask))
+function AwaitAction($WinRtTask, $ProgressType) {
+    $asTask = $asTaskProgress.MakeGenericMethod([Type[]]@($ProgressType))
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
     $netTask.Wait(-1) | Out-Null
 }
 [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.StorageFolder, Windows.Storage, ContentType=WindowsRuntime] | Out-Null
 [Windows.Storage.CreationCollisionOption, Windows.Storage, ContentType=WindowsRuntime] | Out-Null
 [Windows.Media.Transcoding.MediaTranscoder, Windows.Media.Transcoding, ContentType=WindowsRuntime] | Out-Null
 [Windows.Media.MediaProperties.MediaEncodingProfile, Windows.Media.MediaProperties, ContentType=WindowsRuntime] | Out-Null
 
 $srcPath = $env:TYPEFAST_SRC_AUDIO
 $dstPath = $env:TYPEFAST_DST_WAV
-$srcDir = [System.IO.Path]::GetDirectoryName($srcPath)
 $dstDir = [System.IO.Path]::GetDirectoryName($dstPath)
 $dstName = [System.IO.Path]::GetFileName($dstPath)
 
@@ -186,7 +187,7 @@ $prep = Await ($transcoder.PrepareFileTranscodeAsync($srcFile, $dstFile, $profil
 if (-not $prep.CanTranscode) {
     throw "Windows cannot decode this audio format ($($prep.FailureReason))."
 }
-AwaitAction ($prep.TranscodeAsync())
+AwaitAction ($prep.TranscodeAsync()) ([System.Double])
 "#;
 
     let mut cmd = std::process::Command::new("powershell");
@@ -454,10 +455,11 @@ pub fn live_capture(
         rate,
         history: false,
     };
-    let (tx, rx) = mpsc::sync_channel(4096);
-    let failed = Arc::new(AtomicBool::new(false));
-    let overflow = failed.clone();
-    let disconnected = failed.clone();
+    let (tx, rx) = mpsc::sync_channel(16384);
+    let overflow = Arc::new(AtomicBool::new(false));
+    let disconnected = Arc::new(AtomicBool::new(false));
+    let overflow_cb = overflow.clone();
+    let disconnected_cb = disconnected.clone();
     macro_rules! open {
         ($sample:ty) => {
             device.build_input_stream(
@@ -470,12 +472,12 @@ pub fn live_capture(
                             *out = <f32 as cpal::FromSample<$sample>>::from_sample_(*input);
                         }
                         if tx.try_send((packet, values.len(), Instant::now())).is_err() {
-                            overflow.store(true, Ordering::Release);
+                            overflow_cb.store(true, Ordering::Release);
                             return;
                         }
                     }
                 },
-                move |_| disconnected.store(true, Ordering::Release),
+                move |_| disconnected_cb.store(true, Ordering::Release),
                 None,
             )?
         };
@@ -500,9 +502,12 @@ pub fn live_capture(
     let release = loop {
         ensure!(!cancel.load(Ordering::Acquire), "Cancelled");
         ensure!(
-            !failed.load(Ordering::Acquire),
-            "Capture interrupted or buffer full. Check microphone and retry."
+            !overflow.load(Ordering::Acquire),
+            "Audio buffer overflowed on this device. Close heavy apps and retry."
         );
+        if disconnected.load(Ordering::Acquire) && last_audio.elapsed() > Duration::from_secs(3) {
+            bail!("Microphone disconnected during recording. Check Windows sound settings and retry.");
+        }
         if stop.load(Ordering::Acquire)
             || (!unlimited && started.elapsed() >= Duration::from_secs(limit_secs))
         {
@@ -511,6 +516,7 @@ pub fn live_capture(
         match rx.recv_timeout(Duration::from_millis(8)) {
             Ok((first_data, first_n, _)) => {
                 last_audio = Instant::now();
+                disconnected.store(false, Ordering::Release);
                 let mut got_any = false;
                 let mut done = false;
                 let mut push_packet = |data: [f32; 1024], n: usize| -> Result<bool> {
@@ -529,9 +535,9 @@ pub fn live_capture(
                 if push_packet(first_data, first_n)? {
                     done = true;
                 }
-                // Drain any already-queued packets in a batch so we never fall behind during re-decode
+                // Drain already-queued packets in a batch so slower CPUs never fall behind
                 if !done {
-                    for (data, n, _) in rx.try_iter().take(64) {
+                    for (data, n, _) in rx.try_iter().take(256) {
                         if push_packet(data, n)? {
                             done = true;
                             break;

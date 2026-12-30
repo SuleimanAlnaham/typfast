@@ -1,5 +1,3 @@
-# typfast
-
 <div align="center">
   <img src="assets/taypfast.png" alt="TaypFast application icon" width="112" height="112">
   <h1>TaypFast</h1>
@@ -84,11 +82,3 @@ Speech recognition and translation models run locally once their required model 
 ## Contributing
 
 Keep changes focused and describe what you changed and how you checked it. For architecture, model, or dependency changes, include the relevant Windows environment and review the associated upstream licenses and redistribution requirements.
-
-
-## Metadata
-- **Author**: SuleimanAlnaham
-- **Repository**: SuleimanAlnaham/typfast
-
----
-

@@ -33,6 +33,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\target\x86_64-pc-windows-msvc\release\typefast-app.exe"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
+; Self-contained translation runtimes (no models bundled; users download models manually in the app)
+Source: "{#GetEnv('LOCALAPPDATA')}\TypeFast\runtime\llama\*"; DestDir: "{app}\runtime\llama"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#GetEnv('LOCALAPPDATA')}\TypeFast\runtime\onnx\*"; DestDir: "{app}\runtime\onnx"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "__pycache__,*.pyc"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
