@@ -7,6 +7,10 @@
   <p>A Rust desktop application with local speech and translation model support.</p>
 </div>
 
+<div align="center">
+  <img src="assets/app%20preview.gif" alt="TaypFast app preview" width="720">
+</div>
+
 ## What it does
 
 TaypFast captures speech, recognizes it locally, and can translate the resulting text with a separately selected translation model. In short: **audio → speech recognition → text translation**. Translation models receive text; the translation step is not speech-to-speech.
@@ -87,4 +91,4 @@ Keep changes focused and describe what you changed and how you checked it. For a
 - **Repository**: SuleimanAlnaham/typfast
 
 ---
-
+*Updated by Format Studio*
