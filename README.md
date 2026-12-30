@@ -1,116 +1,90 @@
+# typfast
+
 <div align="center">
-  <img src="assets/taypfast.png" alt="TaypFast application icon" width="128" height="128">
+  <img src="assets/taypfast.png" alt="TaypFast application icon" width="112" height="112">
   <h1>TaypFast</h1>
-  <p><strong>Fast desktop speech tools for Windows.</strong></p>
-  <p>A Rust workspace for speech recognition, translation, text delivery, and native Windows integration.</p>
+  <p><strong>Speech recognition and translation for Windows.</strong></p>
+  <p>A Rust desktop application with local speech and translation model support.</p>
 </div>
 
----
+## What it does
 
-## About
+TaypFast captures speech, recognizes it locally, and can translate the resulting text with a separately selected translation model. In short: **audio → speech recognition → text translation**. Translation models receive text; the translation step is not speech-to-speech.
 
-TaypFast is a Windows desktop application project built in Rust. Its workspace brings together the app, speech and translation services, Windows-specific behavior, model-artifact integrity checks, and small development probes.
+The app also includes Windows hotkeys, an on-screen overlay, text delivery, settings, and searchable history. This project is under active development, so support depends on the installed models and runtime components.
 
-The current implementation includes local speech recognition using a pinned TinyASR engine, microphone capture, language handling, text and translation workflows, persistent settings and history, and Windows UI integrations such as hotkeys, an overlay, and the system tray. Availability of a feature can depend on its configuration and the models installed on the machine.
+## Languages and models
 
-TaypFast is under active development. The architecture documents describe design decisions and planned gates; a proposal in those documents should not be read as a shipped feature. This repository does not currently include a root license file. Review the licenses of the project and its dependencies before redistributing a build.
+The application is written primarily in **Rust (2024 edition)**. Its speech and translation features use the following upstream models, selected in the app's model settings:
 
-## Project highlights
+| Role | Model | Format | License information |
+| --- | --- | --- | --- |
+| Speech recognition | [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) language packs | `.tzf.gz` | Apache 2.0 is stated for the pinned TinyASR revision in the model card and project architecture review. |
+| Spoken language detection | TinyLID, included with TinyASR | `.bin.gz` | Part of the TinyASR model snapshot. |
+| Voice activity detection | Silero VAD, included with TinyASR | `.onnx.gz` | Silero VAD is identified as MIT-licensed in the TinyASR model card. |
+| Translation, preferred | [Tencent HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF) | GGUF | Tencent HY Community License; this is not Apache 2.0. Review the [official terms](https://huggingface.co/tencent/HY-MT1.5-1.8B/blob/main/License.txt), including territory and redistribution conditions. |
+| Translation, alternative | [M2M100-418M](https://huggingface.co/Xenova/m2m100_418M), based on [Meta M2M100](https://huggingface.co/facebook/m2m100_418M) | Quantized ONNX | The upstream Meta model is marked MIT. Check the ONNX conversion repository's terms before redistributing its files. |
+| Translation, alternative | [NLLB-200 distilled 600M](https://huggingface.co/Xenova/nllb-200-distilled-600M), based on [Meta NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) | Quantized ONNX | CC-BY-NC 4.0 (non-commercial); this is not Apache 2.0. |
 
-- **Windows-native desktop experience** — Rust application code with Windows-specific window, hotkey, overlay, target, and tray integrations.
-- **Local speech recognition** — TinyASR is pinned to a specific upstream Git revision. Model files are described by a manifest with expected sizes and SHA-256 hashes.
-- **Speech and language workflows** — The speech crate contains audio capture, recognition, model management, and translation support. Actual behavior depends on the selected mode, model availability, and configuration.
-- **Persistent app data** — Settings, history, and pending items are managed by the app data layer using SQLite and JSON settings.
-- **Reproducible Rust workspace** — `Cargo.lock` pins resolved dependencies, while workspace manifests organize the app and supporting crates.
-- **Windows installer source** — An Inno Setup definition is provided under `installer/`.
+Speech model metadata, including the pinned TinyASR revision and artifact hashes, is in [`models/tinyasr.json`](models/tinyasr.json). Translation model choices and download sources are defined in [`crates/typefast-speech/src/translate.rs`](crates/typefast-speech/src/translate.rs). Model files are downloaded separately and are not included in this repository.
 
-## Workspace layout
+### License summary
 
-| Path | Purpose |
+The speech model snapshot is recorded as Apache 2.0, but **the translation models do not all share that license**. M2M100's upstream model is marked MIT; Tencent HY-MT has its own community terms; and NLLB is marked CC-BY-NC 4.0. In particular, NLLB's non-commercial restriction means it should not be described as Apache-compatible or used in a commercial distribution without separate permission. Always read the exact terms for the model files and revisions you download.
+
+The repository currently has no root `LICENSE` file, so no license for TaypFast's own source code is declared here. Do not infer the project's license from the licenses of its dependencies or models. A complete release also needs review of the Rust dependencies, runtime components, icon, and model notices.
+
+## Technology
+
+- **Language:** Rust, edition 2024
+- **Desktop and Windows integration:** GPUI and Windows APIs, with dedicated crates for the app, speech services, and Windows behavior
+- **Speech:** TinyASR, TinyLID, and Silero VAD
+- **Translation:** GGUF through a local `llama.cpp` executable, or ONNX models through the app's local ONNX runtime integration
+- **Data:** SQLite for app records and JSON for settings
+- **Packaging:** Inno Setup script at [`installer/TaypFast.iss`](installer/TaypFast.iss)
+
+## Repository map
+
+| Path | Contents |
 | --- | --- |
-| `crates/typefast-app/` | Desktop application, UI, application data, and backend orchestration |
-| `crates/typefast-speech/` | Audio capture, speech engine integration, model handling, and translation |
-| `crates/typefast-windows/` | Windows hotkeys, overlay, window targeting, and tray integration |
-| `tools/artifacts/` | Model artifact integrity and validation helpers |
-| `tools/gate0/` | Toolchain and dependency probe |
-| `tools/speech-spike/` | Speech capture and recognition research utility |
-| `models/tinyasr.json` | Pinned model snapshot metadata, sizes, and SHA-256 digests |
-| `assets/` | TaypFast application icon in PNG and Windows ICO formats |
-| `installer/TaypFast.iss` | Inno Setup installer definition |
-| `ARCHITECTURE.md` | Earlier feasibility and architecture review |
-| `ARCHITECTURE_v2.md` | Current architecture revision and implementation gates |
+| `crates/typefast-app/` | Desktop UI, application backend, settings, and history |
+| `crates/typefast-speech/` | Audio capture, speech recognition, translation, and model downloads |
+| `crates/typefast-windows/` | Hotkeys, overlay, window targeting, and system tray |
+| `tools/artifacts/` | Model manifest and artifact integrity checks |
+| `tools/gate0/` | Build and dependency probe |
+| `tools/speech-spike/` | Speech capture research tool and usage guide |
+| `models/tinyasr.json` | Pinned TinyASR artifact metadata and SHA-256 digests |
+| `assets/` | PNG and Windows ICO app icon |
+| `installer/` | Inno Setup installer source |
+| `ARCHITECTURE_v2.md` | Current architecture direction and development gates |
 
-## Requirements
+## Build on Windows
 
-Building the desktop application requires:
+Requirements: Windows 11 x64, Rust stable, Git, the MSVC Rust target, Visual Studio Build Tools with the x64 C++ tools, and a Windows 11 SDK. The first build needs network access to fetch dependencies and may use several gigabytes of Cargo cache space.
 
-- Windows 11 x64
-- Rust stable with the `x86_64-pc-windows-msvc` target
-- Visual Studio Build Tools with the MSVC C++ x64 tools and a Windows 11 SDK
-- Git, for the pinned TinyASR Git dependency
-- Network access for the initial dependency fetch
-
-The first build may use several gigabytes of Cargo cache space. TinyASR's upstream Git history contains large model binaries. Builds that compile native dependencies may also require the corresponding Windows SDK and compiler components.
-
-## Build
-
-Run commands from the repository root in PowerShell. Install the target if it is not already present:
+From PowerShell at the repository root:
 
 ```powershell
 rustup target add x86_64-pc-windows-msvc
-```
-
-Build the desktop app:
-
-```powershell
 cargo build --locked --release --target x86_64-pc-windows-msvc -p typefast-app
 ```
 
-The executable is written to:
+The app executable is created at `target/x86_64-pc-windows-msvc/release/typefast-app.exe`. The Windows resource compiler embeds the icon when `rc.exe` is available. The installer script expects this release executable and Inno Setup.
 
-```text
-target/x86_64-pc-windows-msvc/release/typefast-app.exe
-```
+For the development utilities, see [`tools/speech-spike/README.md`](tools/speech-spike/README.md) and the commands documented in [`ARCHITECTURE_v2.md`](ARCHITECTURE_v2.md). Generated `target/` and `dist/` files are ignored by Git.
 
-The app's Windows resource script embeds `assets/taypfast.ico` when the Windows SDK resource compiler (`rc.exe`) is available. The icon is also used by the installer definition.
+## Data and privacy
 
-### Build the workspace tools
-
-The workspace includes independent development and research packages. For example:
-
-```powershell
-cargo run --locked --target x86_64-pc-windows-msvc -p typefast-gate0
-cargo build --locked --release --target x86_64-pc-windows-msvc -p typefast-speech-spike
-```
-
-See [the speech spike guide](tools/speech-spike/README.md) for its model inputs, run modes, and benchmark interpretation. These tools are not the main desktop app.
-
-## Models and runtime data
-
-`models/tinyasr.json` records a pinned TinyASR Hub snapshot and the expected compressed and expanded sizes and SHA-256 digests for its four runtime artifacts. The model binaries are not committed to this repository. The app's default model location is under the current user's local application data; settings can provide a custom path.
-
-The manifest records the Hub license metadata for that snapshot. Model terms, upstream engine terms, and all other dependency licenses must be reviewed independently before distributing the application. Do not replace the pinned TinyASR Git dependency with a registry package based only on a matching version number; the workspace manifest intentionally pins a Git revision.
-
-## Packaging
-
-The installer definition is [installer/TaypFast.iss](installer/TaypFast.iss). It expects the release app binary at `target/x86_64-pc-windows-msvc/release/typefast-app.exe` and uses the application icon at `assets/taypfast.ico`. Open the script with Inno Setup after building the release executable.
-
-Generated build output and distribution files are intentionally excluded from Git. Create release artifacts from source for the target Windows environment rather than committing local compiler output.
-
-## Development notes
-
-- Keep `Cargo.lock` in the repository and use `--locked` for repeatable builds.
-- Build and test commands should be run on Windows with the MSVC toolchain; some crates call Windows APIs directly.
-- Do not commit model weights, local recordings, user transcripts, credentials, or machine-specific build output.
-- Read [ARCHITECTURE_v2.md](ARCHITECTURE_v2.md) for the current design direction, evidence, open questions, and implementation gates. [ARCHITECTURE.md](ARCHITECTURE.md) preserves the earlier review.
-- The existing Gate 0 evidence and Gate 1 research results are scoped to the exact environment and procedures described in the respective documents; they are not a general compatibility or accuracy guarantee.
+Speech recognition and translation models run locally once their required model and runtime files are installed. Model downloads contact Hugging Face. The application also has translation paths that start local inference processes. Review your selected models and their terms before use; do not place private recordings or transcripts in public issues.
 
 ## Contributing
 
-Contributions are welcome. Before opening a change, describe the user-facing problem, keep changes focused, and include the Windows environment and exact commands used to validate them. Avoid including private audio or transcript data in issues and pull requests.
+Keep changes focused and describe what you changed and how you checked it. For architecture, model, or dependency changes, include the relevant Windows environment and review the associated upstream licenses and redistribution requirements.
 
-For substantial architecture or dependency changes, consult the current architecture document first and explain how the change affects Windows support, model handling, privacy, and redistribution.
 
-## License
+## Metadata
+- **Author**: SuleimanAlnaham
+- **Repository**: SuleimanAlnaham/typfast
 
-No root `LICENSE` file is currently present. Until a project license is added, do not assume that the repository is licensed for reuse or redistribution. Third-party dependencies and model artifacts may have separate terms.
+---
+*Updated by Format Studio*
