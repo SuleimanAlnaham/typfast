@@ -1,0 +1,9 @@
+[package]
+name = "typefast-speech-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+typefast-speech.workspace = true

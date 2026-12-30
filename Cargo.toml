@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+members = ["tools/gate0", "tools/speech-spike", "tools/artifacts", "crates/*"]
+
+[workspace.dependencies]
+typefast-speech = { path = "crates/typefast-speech" }
+typefast-windows = { path = "crates/typefast-windows" }
+windows-sys = "=0.61.2"
+gpui = "=0.3.0"
+anyhow = "=1.0.105"
+hound = "=3.5.1"
+typefast-artifacts = { path = "tools/artifacts" }
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
+tauri = "=2.13.1"
+windows = { version = "=0.101.0", features = ["Win32_System_Threading"] }
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
+cpal = "=0.18.2"
+reqwest = { version = "=0.13.6", default-features = false, features = ["blocking", "native-tls"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tracing = "=0.1.45"
+flate2 = "=1.2.0"
+sha2 = "=0.11.3"
+
+# Keep neural speech kernels, gzip, and SHA-256 fully optimized even in debug builds.
+# Without opt-level=3, TinyASR runs 20-50x slower and disables its live streaming pass.
+[profile.dev.package.tinyasr]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

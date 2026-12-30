@@ -1,0 +1,18 @@
+[package]
+name = "typefast-gate0"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+desktop = ["dep:tauri", "dep:cpal", "dep:reqwest", "dep:tracing"]
+
+[dependencies]
+tinyasr.workspace = true
+windows.workspace = true
+rusqlite.workspace = true
+typefast-artifacts.workspace = true
+tauri = { workspace = true, optional = true }
+cpal = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }

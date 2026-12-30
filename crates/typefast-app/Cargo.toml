@@ -1,0 +1,16 @@
+[package]
+name = "typefast-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+gpui.workspace = true
+gpui_platform = "0.3.0"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+typefast-artifacts.workspace = true
+typefast-speech.workspace = true
+typefast-windows.workspace = true
